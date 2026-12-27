@@ -4,6 +4,7 @@ import { chordName, INVERSION_LABEL, voicing, type Card } from '../logic/chords'
 import { accuracy, deal, type Round } from '../logic/round';
 import { addScore, loadSave, openStorage, storeSave, tableKey, type Settings } from '../logic/save';
 import { createSession, type Session, type SessionView } from '../logic/session';
+import { BRAVURA } from '../render/bravura';
 import { paintPiano, pianoHtml } from '../render/piano';
 import { staffSvg } from '../render/staff';
 
@@ -44,6 +45,14 @@ export function midiText(status: MidiStatus | null, names: string[]): string {
       return names.length ? `Connected: ${names.join(', ')}` : 'No keyboard found. Plug one in and it will connect.';
   }
 }
+
+/** The text font has no ♭ or ♯, so draw them from the music font and keep the character for screen readers. */
+const engraved = (name: string): string =>
+  name.replace(/[♭♯]/g, (c) => {
+    // The box is each glyph's own height: a flat stands on the line, a sharp dips just below it.
+    const [glyph, kind, top, height] = c === '♭' ? [BRAVURA.flat, 'flat', -18, 25] : [BRAVURA.sharp, 'sharp', -14, 28];
+    return `<span class="accidental ${kind}"><span class="sr">${c}</span><svg viewBox="0 ${top} ${glyph.w} ${height}" aria-hidden="true"><path d="${glyph.d}"/></svg></span>`;
+  });
 
 const number = (n: number) => n.toLocaleString();
 const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
@@ -134,8 +143,8 @@ export function mountApp(root: HTMLElement): void {
     const { inversions, set, sound: soundOn } = save.settings;
     root.innerHTML = `
 <main class="start">
-  <h1>Flash Chords</h1>
-  <form id="setup">
+  <form id="setup" class="card">
+    <h1>Flash Chords</h1>
     ${choice('inversions', 'Inversions', [['off', 'Without'], ['on', 'With']], inversions ? 'on' : 'off')}
     ${choice('set', 'Chords', [['basic', 'Major & minor'], ['all', 'All types']], set)}
     <label class="switch"><input type="checkbox" role="switch" name="sound"${soundOn ? ' checked' : ''}><span>Sound</span></label>
@@ -184,15 +193,16 @@ export function mountApp(root: HTMLElement): void {
     root.innerHTML = `
 <main class="round">
   <header><p><b id="position"></b></p><p>Score <b id="score"></b></p><p>Streak <b id="streak"></b></p></header>
+  <nav><button type="button" id="reveal">Show answer</button><button type="button" id="quit">Quit</button></nav>
   <section class="card" tabindex="-1" aria-label="Card">
-    <div aria-live="polite"><h1 id="chord"></h1><p id="inversion"${inversions ? '' : ' hidden'}></p></div>
-    <div id="staff"></div>
+    <div class="face">
+      <div class="words" aria-live="polite"><h1 id="chord"></h1><p id="inversion"${inversions ? '' : ' hidden'}></p><p id="verdict"></p></div>
+      <div id="staff"></div>
+    </div>
   </section>
-  <p id="verdict" aria-live="polite"></p>
   <div class="piano" role="group" aria-label="Piano">${pianoHtml()}</div>
   <p id="notice" role="status"></p>
   <p class="turn">Turn your phone sideways for wider keys.</p>
-  <nav><button type="button" id="reveal">Show answer</button><button type="button" id="quit">Quit</button></nav>
 </main>`;
     session = createSession({
       cards: deal(set, inversions),
@@ -238,10 +248,12 @@ export function mountApp(root: HTMLElement): void {
     setText('#position', `${position(v.round, v.verdict)} of ${v.round.total}`);
     setText('#score', number(v.round.score));
     setText('#streak', String(v.round.streak));
-    setText('#chord', chordName(v.card.chord));
+    const name = chordName(v.card.chord);
+    if (find('#chord').textContent !== name) find('#chord').innerHTML = engraved(name);
     setText('#inversion', INVERSION_LABEL[v.card.inversion]);
     setText('#verdict', verdictText(v.verdict));
     const main = find('.round');
+    main.dataset.side = v.side;
     main.dataset.verdict = v.verdict ?? '';
     main.dataset.root = String(v.card.chord.root);
     const shown = answer ? v.card : null;
@@ -260,13 +272,13 @@ export function mountApp(root: HTMLElement): void {
     storeSave(storage, save);
     const { title, missed } = summary(round, rank, settings.inversions);
     root.innerHTML = `
-<main class="end">
+<main class="end"><div class="card">
   <h1 tabindex="-1">${title}</h1>
   <p class="total">${number(round.score)}</p>
   <p>${entry.accuracy}% right first time</p>
-  ${missed.length ? `<h2>Chords to practice</h2><ul>${missed.map((m) => `<li>${m}</li>`).join('')}</ul>` : '<p>You got every chord first time.</p>'}
+  ${missed.length ? `<h2>Chords to practice</h2><ul>${missed.map((m) => `<li>${engraved(m)}</li>`).join('')}</ul>` : '<p>You got every chord first time.</p>'}
   <nav><button type="button" class="primary" id="again">Play again</button><button type="button" id="change">Change settings</button></nav>
-</main>`;
+</div></main>`;
     find('h1').focus();
     find('#again').addEventListener('click', startRound);
     find('#change').addEventListener('click', showStart);

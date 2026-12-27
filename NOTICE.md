@@ -11,3 +11,8 @@ The piano samples in `public/samples/` come from **noten-lernen** by MelvilQ, un
 The clef, noteheads and accidentals in `src/render/bravura.ts` are outlines from Bravura, the SMuFL music font by Steinberg Media Technologies.
 
 <https://github.com/steinbergmedia/bravura> — SIL Open Font License 1.1.
+
+## Fonts
+
+- Besley, Copyright 2020 The Besley Project Authors — SIL Open Font License 1.1 (`src/fonts/OFL-besley.txt`).
+- Atkinson Hyperlegible Next — SIL Open Font License 1.1 (`src/fonts/OFL-atkinson.txt`).
