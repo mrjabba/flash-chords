@@ -97,9 +97,10 @@ export function mountApp(root: HTMLElement): void {
       },
       lost: () => session?.releaseAll(),
       devices(names) {
-        const fewer = names.length < keyboards.length;
+        // One unplug can be reported twice, so an unchanged count leaves the notice alone.
+        if (names.length < keyboards.length) setText('#notice', 'Keyboard disconnected. You can click the keys.');
+        if (names.length > keyboards.length) setText('#notice', '');
         keyboards = names;
-        setText('#notice', fewer ? 'Keyboard disconnected. You can click the keys.' : '');
         showMidi();
       },
     });

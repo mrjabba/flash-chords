@@ -10,6 +10,7 @@
     "glyphs": "node scripts/gen-glyphs.mjs"
   },
   "devDependencies": {
+    "happy-dom": "^21.0.4",
     "opentype.js": "^2.0.0",
     "typescript": "^7.0.2",
     "vite": "^8.4.0",

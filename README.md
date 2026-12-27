@@ -38,4 +38,4 @@ This builds the game, replaces `<checkout>/flash-chords/` with `dist/`, and prin
 
 ## Licences
 
-The code is under the MIT licence in `LICENSE`. The piano samples, music glyphs and fonts are credited in `NOTICE.md`.
+The code is under the MIT licence in `LICENSE`. The piano samples, music glyphs and fonts are credited in `public/licenses/NOTICE.md`, which is published with the game.
