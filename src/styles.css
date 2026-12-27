@@ -1,0 +1,11 @@
+* { box-sizing: border-box; }
+body { margin: 0; font-family: system-ui, sans-serif; }
+[hidden] { display: none !important; }
+main { max-width: 900px; margin: auto; padding: 16px; }
+.staff { height: 180px; }
+.staff .line { stroke: currentColor; }
+.piano { position: relative; display: flex; height: 200px; touch-action: none; }
+.key.white { flex: 1; }
+.key.black { position: absolute; left: var(--at); width: 4.4%; height: 60%; transform: translateX(-50%); background: #222; color: #fff; }
+.key.lit { background: #8bf; }
+.key.answer { background: #fc6; color: #000; }

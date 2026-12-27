@@ -1,0 +1,46 @@
+import { expect, test } from 'vitest';
+import type { Card } from '../src/logic/chords';
+import { miss, newRound, right } from '../src/logic/round';
+import { midiText, position, summary, verdictText } from '../src/ui/app';
+
+const g7: Card = { chord: { root: 7, quality: '7' }, inversion: 1 };
+const c: Card = { chord: { root: 0, quality: 'maj' }, inversion: 0 };
+
+test('says in words how the answer went', () => {
+  expect(verdictText('right')).toBe('✓ Correct');
+  expect(verdictText('wrong')).toBe('✗ Not quite. Play it to go on.');
+  expect(verdictText('shown')).toBe('Play it to go on.');
+  expect(verdictText('replayed')).toBe("✓ That's it");
+  expect(verdictText(null)).toBe('');
+});
+
+test('titles the round by where the score ranked', () => {
+  const r = newRound([c]);
+  expect(summary(r, 1, false).title).toBe('New best');
+  expect(summary(r, 2, false).title).toBe('Top five');
+  expect(summary(r, 5, false).title).toBe('Top five');
+  expect(summary(r, null, false).title).toBe('Round complete');
+});
+
+test('lists missed chords, with the position only in inversion rounds', () => {
+  const r = miss(miss(newRound([g7, c])));
+  expect(summary(r, null, true).missed).toEqual(['G7, 1st inversion', 'C, Root position']);
+  expect(summary(miss(newRound([c])), null, false).missed).toEqual(['C']);
+});
+
+test('the position counts the card on screen, never past the total', () => {
+  const r = newRound([g7, c]);
+  expect(position(r, null)).toBe(1);
+  expect(position(right(r, 1), 'right')).toBe(1);
+  expect(position(right(r, 1), null)).toBe(2);
+  expect(position(miss(r), 'wrong')).toBe(1);
+  expect(position(right(right(r, 1), 1), 'right')).toBe(2);
+});
+
+test('explains the keyboard connection', () => {
+  expect(midiText(null, [])).toBe('Not connected');
+  expect(midiText('ready', ['Roland'])).toBe('Connected: Roland');
+  expect(midiText('ready', [])).toBe('No keyboard found. Plug one in and it will connect.');
+  expect(midiText('unsupported', [])).toBe("This browser can't use a MIDI keyboard. Click the keys instead, or open this page in Chrome.");
+  expect(midiText('denied', [])).toBe("MIDI is blocked for this page. Allow it in the browser's site settings.");
+});
