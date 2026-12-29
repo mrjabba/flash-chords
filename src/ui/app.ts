@@ -215,6 +215,7 @@ export function mountApp(root: HTMLElement): void {
 </main>`;
     session = createSession({
       cards: deal(set, inversions, ROUNDS[length].cards),
+      seconds: ROUNDS[length].seconds,
       now: () => performance.now(),
       onChange: paint,
       onAnswer: (card) => sound.chord(voicing(card).map((n) => n.midi)),

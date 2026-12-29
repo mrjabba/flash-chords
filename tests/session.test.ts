@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { Card } from '../src/logic/chords';
-import { ANSWER_MS, createSession, SETTLE_MS } from '../src/logic/session';
+import { ANSWER_MS, createSession, SETTLE_MS, TIMED_ANSWER_MS } from '../src/logic/session';
 
 const C: Card = { chord: { root: 0, quality: 'maj' }, inversion: 0 };
 const C1: Card = { chord: { root: 0, quality: 'maj' }, inversion: 1 };
@@ -11,10 +11,13 @@ const KEYS = { C: [60, 64, 67], F: [65, 69, 72], G: [67, 71, 74], bad: [60, 63, 
 beforeEach(() => void vi.useFakeTimers());
 afterEach(() => void vi.useRealTimers());
 
-function start(...cards: Card[]) {
+const start = (...cards: Card[]) => begin(null, cards);
+const timed = (...cards: Card[]) => begin(60, cards);
+
+function begin(seconds: number | null, cards: Card[]) {
   const onChange = vi.fn();
   const onAnswer = vi.fn();
-  const s = createSession({ cards, now: () => Date.now(), onChange, onAnswer });
+  const s = createSession({ cards, seconds, now: () => Date.now(), onChange, onAnswer });
   const press = (notes: number[]) => notes.forEach((n) => s.down(n));
   const release = (notes: number[]) => notes.forEach((n) => s.up(n));
   const play = (notes: number[]) => {
@@ -205,4 +208,63 @@ test('the right notes in the wrong order are one miss, and each try says what wa
   expect(onAnswer).toHaveBeenCalledTimes(1);
   play(KEYS.C);
   expect(s.view().verdict).toBe('replayed');
+});
+
+test('a timed round counts down in whole seconds, and a card round has no clock', () => {
+  const { s } = timed(C, F);
+  expect(s.secondsLeft()).toBe(60);
+  vi.advanceTimersByTime(1001);
+  expect(s.secondsLeft()).toBe(59);
+  expect(start(C).s.secondsLeft()).toBeNull();
+});
+
+test('time up ends the round, and an unfinished chord does not count', () => {
+  const { s, press, onChange } = timed(C, F);
+  vi.advanceTimersByTime(59_000);
+  press([60, 64]);
+  vi.advanceTimersByTime(1000);
+  expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ done: true }));
+  expect(s.secondsLeft()).toBe(0);
+  press([67]);
+  vi.advanceTimersByTime(5000);
+  expect(s.view()).toMatchObject({ done: true, round: { score: 0, missed: [] } });
+});
+
+test('a chord complete just before zero still counts', () => {
+  const { s, press } = timed(C, F);
+  vi.advanceTimersByTime(59_950);
+  press(KEYS.C);
+  vi.advanceTimersByTime(50);
+  expect(s.view().done).toBe(false);
+  vi.advanceTimersByTime(SETTLE_MS - 50);
+  expect(s.view()).toMatchObject({ done: true, round: { firstTry: 1, score: 100 } });
+});
+
+test('time up while an answer is showing ends the round once', () => {
+  const { s, play, onChange } = timed(C, F);
+  vi.advanceTimersByTime(59_800);
+  play(KEYS.C);
+  vi.advanceTimersByTime(5000);
+  expect(s.view().done).toBe(true);
+  expect(onChange.mock.calls.filter(([v]) => v.done)).toHaveLength(1);
+});
+
+test('a timed round moves on sooner, but still waits for release', () => {
+  const { s, press, release, play } = timed(C, F, G);
+  play(KEYS.C);
+  vi.advanceTimersByTime(TIMED_ANSWER_MS);
+  expect(s.view().card).toBe(F);
+  press(KEYS.F);
+  vi.advanceTimersByTime(SETTLE_MS + TIMED_ANSWER_MS * 3);
+  expect(s.view().card).toBe(F);
+  release(KEYS.F);
+  expect(s.view().card).toBe(G);
+});
+
+test('leaving a timed round stops its clock', () => {
+  const { s, onChange } = timed(C, F);
+  vi.advanceTimersByTime(10_000);
+  s.dispose();
+  vi.advanceTimersByTime(60_000);
+  expect(onChange).not.toHaveBeenCalled();
 });

@@ -6,6 +6,7 @@ import { miss, newRound, right, type Round } from './round';
 export const SETTLE_MS = 80;
 /** The shortest time an answer stays up. */
 export const ANSWER_MS = 1000;
+export const TIMED_ANSWER_MS = 400;
 
 export type SessionView = {
   card: Card;
@@ -19,6 +20,8 @@ export type SessionView = {
 
 export type Session = {
   view(): SessionView;
+  /** Null in a round with no clock. */
+  secondsLeft(): number | null;
   down(midi: number): void;
   up(midi: number): void;
   click(midi: number): void;
@@ -29,6 +32,8 @@ export type Session = {
 
 export function createSession(o: {
   cards: Card[];
+  /** The time limit, or null for a round that ends with its cards. */
+  seconds: number | null;
   now(): number;
   onChange(v: SessionView): void;
   onAnswer(card: Card): void;
@@ -48,6 +53,9 @@ export function createSession(o: {
   let locked = false;
   let answerSeen = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  const endsAt = o.seconds === null ? null : o.now() + o.seconds * 1000;
+  const clock = o.seconds === null ? undefined : setTimeout(timeUp, o.seconds * 1000);
+  let overtime = false;
 
   const view = (): SessionView => ({
     card,
@@ -72,6 +80,17 @@ export function createSession(o: {
     shownAt = o.now();
   }
 
+  function timeUp() {
+    // A chord already down gets its late-note wait, then the round ends.
+    if (struck) {
+      overtime = true;
+      return;
+    }
+    clearTimeout(timer);
+    done = closed = true;
+    changed();
+  }
+
   function settle(notes: Iterable<number>, at: number) {
     const result = judge(notes, card);
     if (result === 'incomplete') return;
@@ -89,7 +108,7 @@ export function createSession(o: {
         answerSeen = true;
         advance();
         changed();
-      }, ANSWER_MS);
+      }, o.seconds === null ? ANSWER_MS : TIMED_ANSWER_MS);
     } else if (verdict === null) {
       giveAnswer(result);
     } else {
@@ -114,6 +133,7 @@ export function createSession(o: {
 
   return {
     view,
+    secondsLeft: () => (endsAt === null ? null : Math.max(0, Math.ceil((endsAt - o.now()) / 1000))),
     down(midi) {
       if (closed) return;
       held.add(midi);
@@ -124,6 +144,7 @@ export function createSession(o: {
         timer = setTimeout(() => {
           struck = null;
           settle(notes, at);
+          if (overtime) timeUp();
         }, SETTLE_MS);
       }
       changed();
@@ -153,6 +174,7 @@ export function createSession(o: {
     dispose() {
       closed = true;
       clearTimeout(timer);
+      clearTimeout(clock);
     },
   };
 }
