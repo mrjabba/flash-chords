@@ -1,7 +1,7 @@
 import { createSound } from '../audio/sound';
 import { connectMidi, midiAlreadyAllowed, type MidiStatus } from '../input/midi';
 import { chordName, INVERSION_LABEL, noteName, voicing, type Card } from '../logic/chords';
-import { accuracy, deal, type Round } from '../logic/round';
+import { accuracy, deal, ROUNDS, type Round } from '../logic/round';
 import { addScore, loadSave, openStorage, storeSave, tableKey, type Settings } from '../logic/save';
 import { createSession, type Session, type SessionView } from '../logic/session';
 import { BRAVURA } from '../render/bravura';
@@ -169,6 +169,7 @@ export function mountApp(root: HTMLElement): void {
     form.addEventListener('change', () => {
       const data = new FormData(form);
       const settings: Settings = {
+        length: save.settings.length,
         inversions: data.get('inversions') === 'on',
         set: data.get('set') === 'all' ? 'all' : 'basic',
         sound: data.has('sound'),
@@ -197,7 +198,7 @@ export function mountApp(root: HTMLElement): void {
 
   function startRound() {
     sound.unlock();
-    const { inversions, set } = save.settings;
+    const { length, inversions, set } = save.settings;
     root.innerHTML = `
 <main class="round">
   <header><p><b id="position"></b></p><p>Score <b id="score"></b></p><p>Streak <b id="streak"></b></p></header>
@@ -213,7 +214,7 @@ export function mountApp(root: HTMLElement): void {
   <p class="turn">Turn your phone sideways for wider keys.</p>
 </main>`;
     session = createSession({
-      cards: deal(set, inversions),
+      cards: deal(set, inversions, ROUNDS[length].cards),
       now: () => performance.now(),
       onChange: paint,
       onAnswer: (card) => sound.chord(voicing(card).map((n) => n.midi)),

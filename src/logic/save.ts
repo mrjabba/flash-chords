@@ -1,9 +1,12 @@
 import type { ChordSet } from './chords';
+import { ROUNDS, type RoundLength } from './round';
 
-export type Settings = { inversions: boolean; set: ChordSet; sound: boolean };
+export type Settings = { length: RoundLength; inversions: boolean; set: ChordSet; sound: boolean };
 /** `date` is an ISO string. */
 export type Entry = { score: number; accuracy: number; date: string };
-export type TableKey = `${'simple' | 'complex'}-${ChordSet}`;
+type BaseKey = `${'simple' | 'complex'}-${ChordSet}`;
+/** 20 cards came first, so its tables have no suffix. */
+export type TableKey = BaseKey | `${BaseKey}-${Exclude<RoundLength, '20'>}`;
 export type SaveData = { version: 1; settings: Settings; scores: Record<TableKey, Entry[]> };
 
 const KEY = 'flash-chords:v1';
@@ -11,11 +14,21 @@ const TABLE_SIZE = 5;
 
 const defaults = (): SaveData => ({
   version: 1,
-  settings: { inversions: false, set: 'basic', sound: true },
-  scores: { 'simple-basic': [], 'simple-all': [], 'complex-basic': [], 'complex-all': [] },
+  settings: { length: '20', inversions: false, set: 'basic', sound: true },
+  scores: {
+    'simple-basic': [], 'simple-all': [], 'complex-basic': [], 'complex-all': [],
+    'simple-basic-10': [], 'simple-all-10': [], 'complex-basic-10': [], 'complex-all-10': [],
+    'simple-basic-1min': [], 'simple-all-1min': [], 'complex-basic-1min': [], 'complex-all-1min': [],
+    'simple-basic-5min': [], 'simple-all-5min': [], 'complex-basic-5min': [], 'complex-all-5min': [],
+  },
 });
 
-export const tableKey = (s: Settings): TableKey => `${s.inversions ? 'complex' : 'simple'}-${s.set}`;
+export function tableKey(s: Settings): TableKey {
+  const base: BaseKey = `${s.inversions ? 'complex' : 'simple'}-${s.set}`;
+  return s.length === '20' ? base : `${base}-${s.length}`;
+}
+
+export const isLength = (v: unknown): v is RoundLength => typeof v === 'string' && Object.hasOwn(ROUNDS, v);
 
 const best = (entries: Entry[]): Entry[] => [...entries].sort((a, b) => b.score - a.score).slice(0, TABLE_SIZE);
 
@@ -55,7 +68,8 @@ export function loadSave(storage: Pick<Storage, 'getItem'> | null): SaveData {
   if (!isObj(raw) || raw.version !== 1) return out;
 
   if (isObj(raw.settings)) {
-    const { inversions, set, sound } = raw.settings;
+    const { length, inversions, set, sound } = raw.settings;
+    if (isLength(length)) out.settings.length = length;
     if (typeof inversions === 'boolean') out.settings.inversions = inversions;
     if (set === 'basic' || set === 'all') out.settings.set = set;
     if (typeof sound === 'boolean') out.settings.sound = sound;

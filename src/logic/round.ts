@@ -1,6 +1,13 @@
-import { chordsIn, chordSize, type Card, type ChordSet } from './chords';
+import { chordsIn, chordSize, type Card, type Chord, type ChordSet } from './chords';
 
-export const ROUND_SIZE = 20;
+export type RoundLength = '10' | '20' | '1min' | '5min';
+/** A timed round deals three cards a second, more than anyone can play. */
+export const ROUNDS: Record<RoundLength, { label: string; cards: number; seconds: number | null }> = {
+  '10': { label: '10 cards', cards: 10, seconds: null },
+  '20': { label: '20 cards', cards: 20, seconds: null },
+  '1min': { label: '1 min', cards: 180, seconds: 60 },
+  '5min': { label: '5 min', cards: 900, seconds: 300 },
+};
 const RETURN_AFTER = 4;
 
 export type Round = {
@@ -12,10 +19,14 @@ export type Round = {
   missed: Card[];
 };
 
-export function deal(set: ChordSet, inversions: boolean, rng: () => number = Math.random): Card[] {
-  const pool = chordsIn(set);
-  return Array.from({ length: ROUND_SIZE }, () => {
+export function deal(set: ChordSet, inversions: boolean, count: number, rng: () => number = Math.random): Card[] {
+  let pool = chordsIn(set);
+  let last: Chord | undefined;
+  return Array.from({ length: count }, () => {
+    // Reshuffle without the chord just dealt, so it never comes twice running.
+    if (pool.length === 0) pool = chordsIn(set).filter((c) => c.root !== last?.root || c.quality !== last.quality);
     const [chord] = pool.splice(Math.floor(rng() * pool.length), 1);
+    last = chord;
     const inversion = inversions ? Math.floor(rng() * chordSize(chord)) : 0;
     return { chord, inversion: inversion as Card['inversion'] };
   });
@@ -44,4 +55,6 @@ export function miss(r: Round): Round {
   return { ...r, queue, streak: 0, missed: r.missed.includes(card) ? r.missed : [...r.missed, card] };
 }
 
-export const accuracy = (r: Round): number => Math.round((100 * r.firstTry) / r.total);
+export const attempted = (r: Round): number => r.firstTry + r.missed.length;
+
+export const accuracy = (r: Round): number => Math.round((100 * r.firstTry) / Math.max(1, attempted(r)));
