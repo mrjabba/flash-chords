@@ -1,8 +1,8 @@
 import { createSound } from '../audio/sound';
 import { connectMidi, midiAlreadyAllowed, type MidiStatus } from '../input/midi';
 import { chordName, INVERSION_LABEL, noteName, voicing, type Card } from '../logic/chords';
-import { accuracy, deal, ROUNDS, type Round } from '../logic/round';
-import { addScore, loadSave, openStorage, storeSave, tableKey, type Settings } from '../logic/save';
+import { accuracy, attempted, deal, ROUNDS, type Round } from '../logic/round';
+import { addScore, isLength, loadSave, openStorage, storeSave, tableKey, type Settings } from '../logic/save';
 import { createSession, type Session, type SessionView } from '../logic/session';
 import { BRAVURA } from '../render/bravura';
 import { paintPiano, pianoHtml } from '../render/piano';
@@ -25,15 +25,17 @@ export function verdictText(v: SessionView['verdict'], card: Card): string {
   }
 }
 
-export function summary(r: Round, rank: number | null, inversions: boolean): { title: string; missed: string[] } {
+export function summary(r: Round, rank: number | null, inversions: boolean, timed = false): { title: string; missed: string[] } {
   return {
-    title: rank === null ? 'Round complete' : rank === 1 ? 'New best' : 'Top five',
-    missed: r.missed.map((c) => chordName(c.chord) + (inversions ? `, ${INVERSION_LABEL[c.inversion]}` : '')),
+    title: rank === null ? (timed ? "Time's up" : 'Round complete') : rank === 1 ? 'New best' : 'Top five',
+    missed: [...new Set(r.missed.map((c) => chordName(c.chord) + (inversions ? `, ${INVERSION_LABEL[c.inversion]}` : '')))],
   };
 }
 
 /** A first-try answer leaves the queue at once, but its card is still on screen. */
 export const position = (r: Round, v: SessionView['verdict']): number => r.total - r.queue.length + (v === 'right' ? 0 : 1);
+
+export const clock = (seconds: number): string => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 
 export function midiText(status: MidiStatus | null, names: string[]): string {
   switch (status) {
@@ -130,7 +132,9 @@ export function mountApp(root: HTMLElement): void {
     if (session && document.visibilityState === 'visible') void keepAwake();
   });
 
+  let ticking: ReturnType<typeof setInterval> | undefined;
   function endSession() {
+    clearInterval(ticking);
     session?.dispose();
     session = null;
     wake?.release().catch(() => {});
@@ -148,11 +152,13 @@ export function mountApp(root: HTMLElement): void {
       .join('')}</div></fieldset>`;
 
   function showStart() {
-    const { inversions, set, sound: soundOn } = save.settings;
+    const { length, inversions, set, sound: soundOn } = save.settings;
+    const lengths = Object.entries(ROUNDS).map(([value, { label }]): [string, string] => [value, label]);
     root.innerHTML = `
 <main class="start">
   <form id="setup" class="card">
     <h1>Flash Chords</h1>
+    ${choice('length', 'Round', lengths, length)}
     ${choice('inversions', 'Inversions', [['off', 'Without'], ['on', 'With']], inversions ? 'on' : 'off')}
     ${choice('set', 'Chords', [['basic', 'Major & minor'], ['all', 'All types']], set)}
     <label class="switch"><input type="checkbox" role="switch" name="sound"${soundOn ? ' checked' : ''}><span>Sound</span></label>
@@ -168,8 +174,9 @@ export function mountApp(root: HTMLElement): void {
     const form = find<HTMLFormElement>('#setup');
     form.addEventListener('change', () => {
       const data = new FormData(form);
+      const picked = data.get('length');
       const settings: Settings = {
-        length: save.settings.length,
+        length: isLength(picked) ? picked : save.settings.length,
         inversions: data.get('inversions') === 'on',
         set: data.get('set') === 'all' ? 'all' : 'basic',
         sound: data.has('sound'),
@@ -221,6 +228,7 @@ export function mountApp(root: HTMLElement): void {
       onAnswer: (card) => sound.chord(voicing(card).map((n) => n.midi)),
     });
     paint(session.view());
+    ticking = setInterval(showPosition, 200);
     void keepAwake();
     find('.card').focus();
 
@@ -248,6 +256,13 @@ export function mountApp(root: HTMLElement): void {
     piano.addEventListener('mousedown', (e) => e.preventDefault());
   }
 
+  function showPosition() {
+    if (!session) return;
+    const left = session.secondsLeft();
+    const { round, verdict } = session.view();
+    setText('#position', left === null ? `${position(round, verdict)} of ${round.total}` : clock(left));
+  }
+
   let painted: Card | null = null;
   function paint(v: SessionView) {
     if (v.done) {
@@ -255,7 +270,7 @@ export function mountApp(root: HTMLElement): void {
       return;
     }
     const answer = v.side === 'answer' ? voicing(v.card) : null;
-    setText('#position', `${position(v.round, v.verdict)} of ${v.round.total}`);
+    showPosition();
     setText('#score', number(v.round.score));
     setText('#streak', String(v.round.streak));
     setEngraved('#chord', chordName(v.card.chord));
@@ -276,16 +291,17 @@ export function mountApp(root: HTMLElement): void {
     endSession();
     const { settings } = save;
     const entry = { score: round.score, accuracy: accuracy(round), date: new Date().toISOString() };
-    const { data, rank } = addScore(save, tableKey(settings), entry);
+    const { data, rank } = round.score > 0 ? addScore(save, tableKey(settings), entry) : { data: save, rank: null };
     save = data;
     storeSave(storage, save);
-    const { title, missed } = summary(round, rank, settings.inversions);
+    const tried = attempted(round);
+    const { title, missed } = summary(round, rank, settings.inversions, ROUNDS[settings.length].seconds !== null);
     root.innerHTML = `
 <main class="end"><div class="card">
   <h1 tabindex="-1">${title}</h1>
   <p class="total">${number(round.score)}</p>
-  <p>${entry.accuracy}% right first time</p>
-  ${missed.length ? `<h2>Chords to practice</h2><ul>${missed.map((m) => `<li>${engraved(m)}</li>`).join('')}</ul>` : '<p>You got every chord first time.</p>'}
+  <p>${tried ? `${round.firstTry} of ${tried} right first time (${entry.accuracy}%)` : 'No chords played this time.'}</p>
+  ${missed.length ? `<h2>Chords to practice</h2><ul>${missed.map((m) => `<li>${engraved(m)}</li>`).join('')}</ul>` : tried ? '<p>You got every chord first time.</p>' : ''}
   <nav><button type="button" class="primary" id="again">Play again</button><button type="button" id="change">Change settings</button></nav>
 </div></main>`;
     find('h1').focus();

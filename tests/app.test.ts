@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import type { Card } from '../src/logic/chords';
 import { miss, newRound, right } from '../src/logic/round';
-import { midiText, position, summary, verdictText } from '../src/ui/app';
+import { clock, midiText, position, summary, verdictText } from '../src/ui/app';
 
 const g7: Card = { chord: { root: 7, quality: '7' }, inversion: 1 };
 const c: Card = { chord: { root: 0, quality: 'maj' }, inversion: 0 };
@@ -46,4 +46,19 @@ test('explains the keyboard connection', () => {
   expect(midiText('ready', [])).toBe('No keyboard found. Plug one in and it will connect.');
   expect(midiText('unsupported', [])).toBe("This browser can't use a MIDI keyboard. Click the keys instead, or open this page in Chrome.");
   expect(midiText('denied', [])).toBe("MIDI is blocked for this page. Allow it in the browser's site settings.");
+});
+
+test('writes the clock as minutes and seconds', () => {
+  expect([300, 60, 42, 5, 0].map(clock)).toEqual(['5:00', '1:00', '0:42', '0:05', '0:00']);
+});
+
+test('a chord missed as two separate cards is listed once', () => {
+  const r = miss(miss(newRound([c, { ...c }])));
+  expect(r.missed).toHaveLength(2);
+  expect(summary(r, null, false).missed).toEqual(['C']);
+});
+
+test('an unranked timed round says the time ran out', () => {
+  expect(summary(newRound([c]), null, false, true).title).toBe("Time's up");
+  expect(summary(newRound([c]), 1, false, true).title).toBe('New best');
 });

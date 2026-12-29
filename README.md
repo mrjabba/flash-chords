@@ -8,9 +8,9 @@ A card shows a chord name, such as G7 in 1st inversion, and you play it on a MID
 
 - Choose rounds with or without inversions, and major and minor chords or all nine types: major, minor, dim, aug, 7, maj7, m7, m7(♭5) and dim7.
 - Any octave counts. In inversion rounds the lowest note must be the one asked for; otherwise play root position.
-- A round is 20 cards. If you miss one or use Show answer, you see the staff and keys, play the chord to go on, and meet the card again a few cards later.
+- Play 10 or 20 cards, or as many as you can in 1 or 5 minutes. If you miss one or use Show answer, you see the staff and keys, play the chord to go on, and meet the card again a few cards later.
 - A first-try answer scores 100, plus up to 50 for speed and up to 50 for a streak. A returning card scores 25.
-- The top five scores are kept in the browser for each combination of settings.
+- The top five scores are kept in the browser for each round length and combination of settings.
 
 ## MIDI keyboards
 
