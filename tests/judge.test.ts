@@ -17,8 +17,9 @@ test('accepts any octave and doubling when the lowest note is right', () => {
   expect(judge([35, 47, 62, 65, 67, 79], g7first)).toBe('right');
 });
 
-test('rejects the wrong lowest note', () => {
-  expect(judge([55, 59, 62, 65], g7first)).toBe('wrong');
+test('tells the right notes in the wrong order from wrong notes', () => {
+  expect(judge([55, 59, 62, 65], g7first)).toBe('inverted');
+  expect(judge([64, 67, 72], cMajor)).toBe('inverted');
 });
 
 test('rejects extra and wrong notes', () => {

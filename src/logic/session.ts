@@ -10,7 +10,7 @@ export const ANSWER_MS = 1000;
 export type SessionView = {
   card: Card;
   side: 'question' | 'answer';
-  verdict: null | 'right' | 'wrong' | 'shown' | 'replayed';
+  verdict: null | 'right' | 'inverted' | 'wrong' | 'shown' | 'replayed';
   /** Held MIDI keys plus clicked keys. */
   lit: number[];
   round: Round;
@@ -73,10 +73,11 @@ export function createSession(o: {
   }
 
   function settle(notes: Iterable<number>, at: number) {
-    const ok = judge(notes, card) === 'right';
+    const result = judge(notes, card);
+    if (result === 'incomplete') return;
     clicked.clear();
     locked = held.size > 0;
-    if (ok) {
+    if (result === 'right') {
       if (verdict === null) {
         round = right(round, (at - shownAt) / 1000);
         verdict = 'right';
@@ -90,12 +91,14 @@ export function createSession(o: {
         changed();
       }, ANSWER_MS);
     } else if (verdict === null) {
-      giveAnswer('wrong');
+      giveAnswer(result);
+    } else {
+      verdict = result;
     }
     changed();
   }
 
-  function giveAnswer(why: 'wrong' | 'shown') {
+  function giveAnswer(why: 'inverted' | 'wrong' | 'shown') {
     round = miss(round);
     verdict = why;
     o.onAnswer(card);

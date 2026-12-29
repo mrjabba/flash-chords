@@ -87,3 +87,12 @@ test('a finished round saves one score', () => {
   expect(text('h1')).toBe('New best');
   expect(scores()).toMatchObject([{ score: 3850, accuracy: 100 }]);
 });
+
+test('a round without inversions asks for root position and says which note belongs lowest', () => {
+  expect(text('#inversion')).toBe('Root position');
+  expect(root.querySelector<HTMLElement>('#inversion')?.hidden).toBe(false);
+  const [low, ...rest] = answer();
+  down([...rest, low + 12]);
+  vi.advanceTimersByTime(SETTLE_MS);
+  expect(text('#verdict')).toMatch(/^✗ Right notes, but [A-G][♭♯]? should be lowest\. Play it to go on\.$/);
+});

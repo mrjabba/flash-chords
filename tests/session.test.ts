@@ -193,3 +193,16 @@ test('clearing the last card sets done', () => {
   s.reveal();
   expect(onChange).not.toHaveBeenCalled();
 });
+
+test('the right notes in the wrong order are one miss, and each try says what was wrong with it', () => {
+  const { s, play, onAnswer } = start(C, F);
+  play([64, 67, 72]);
+  expect(s.view()).toMatchObject({ side: 'answer', verdict: 'inverted', round: { score: 0, missed: [C] } });
+  play(KEYS.bad);
+  expect(s.view().verdict).toBe('wrong');
+  play([64, 67, 72]);
+  expect(s.view()).toMatchObject({ verdict: 'inverted', round: { missed: [C] } });
+  expect(onAnswer).toHaveBeenCalledTimes(1);
+  play(KEYS.C);
+  expect(s.view().verdict).toBe('replayed');
+});

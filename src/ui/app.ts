@@ -1,6 +1,6 @@
 import { createSound } from '../audio/sound';
 import { connectMidi, midiAlreadyAllowed, type MidiStatus } from '../input/midi';
-import { chordName, INVERSION_LABEL, voicing, type Card } from '../logic/chords';
+import { chordName, INVERSION_LABEL, noteName, voicing, type Card } from '../logic/chords';
 import { accuracy, deal, type Round } from '../logic/round';
 import { addScore, loadSave, openStorage, storeSave, tableKey, type Settings } from '../logic/save';
 import { createSession, type Session, type SessionView } from '../logic/session';
@@ -8,10 +8,12 @@ import { BRAVURA } from '../render/bravura';
 import { paintPiano, pianoHtml } from '../render/piano';
 import { staffSvg } from '../render/staff';
 
-export function verdictText(v: SessionView['verdict']): string {
+export function verdictText(v: SessionView['verdict'], card: Card): string {
   switch (v) {
     case 'right':
       return '✓ Correct';
+    case 'inverted':
+      return `✗ Right notes, but ${noteName(voicing(card)[0])} should be lowest. Play it to go on.`;
     case 'wrong':
       return '✗ Not quite. Play it to go on.';
     case 'shown':
@@ -75,6 +77,11 @@ export function mountApp(root: HTMLElement): void {
   const setText = (selector: string, text: string) => {
     const el = root.querySelector(selector);
     if (el && el.textContent !== text) el.textContent = text;
+  };
+
+  const setEngraved = (selector: string, text: string) => {
+    const el = find(selector);
+    if (el.textContent !== text) el.innerHTML = engraved(text);
   };
 
   // --- MIDI ---------------------------------------------------------------
@@ -197,7 +204,7 @@ export function mountApp(root: HTMLElement): void {
   <nav><button type="button" id="reveal">Show answer</button><button type="button" id="quit">Quit</button></nav>
   <section class="card" tabindex="-1" aria-label="Card">
     <div class="face">
-      <div class="words" aria-live="polite"><h1 id="chord"></h1><p id="inversion"${inversions ? '' : ' hidden'}></p><p id="verdict"></p></div>
+      <div class="words" aria-live="polite"><h1 id="chord"></h1><p id="inversion"></p><p id="verdict"></p></div>
       <div id="staff"></div>
     </div>
   </section>
@@ -249,10 +256,9 @@ export function mountApp(root: HTMLElement): void {
     setText('#position', `${position(v.round, v.verdict)} of ${v.round.total}`);
     setText('#score', number(v.round.score));
     setText('#streak', String(v.round.streak));
-    const name = chordName(v.card.chord);
-    if (find('#chord').textContent !== name) find('#chord').innerHTML = engraved(name);
+    setEngraved('#chord', chordName(v.card.chord));
     setText('#inversion', INVERSION_LABEL[v.card.inversion]);
-    setText('#verdict', verdictText(v.verdict));
+    setEngraved('#verdict', verdictText(v.verdict, v.card));
     const main = find('.round');
     main.dataset.side = v.side;
     main.dataset.verdict = v.verdict ?? '';

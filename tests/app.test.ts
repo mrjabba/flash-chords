@@ -5,13 +5,16 @@ import { midiText, position, summary, verdictText } from '../src/ui/app';
 
 const g7: Card = { chord: { root: 7, quality: '7' }, inversion: 1 };
 const c: Card = { chord: { root: 0, quality: 'maj' }, inversion: 0 };
+const bFlatMinor: Card = { chord: { root: 10, quality: 'min' }, inversion: 1 };
 
 test('says in words how the answer went', () => {
-  expect(verdictText('right')).toBe('✓ Correct');
-  expect(verdictText('wrong')).toBe('✗ Not quite. Play it to go on.');
-  expect(verdictText('shown')).toBe('Play it to go on.');
-  expect(verdictText('replayed')).toBe("✓ That's it");
-  expect(verdictText(null)).toBe('');
+  expect(verdictText('right', c)).toBe('✓ Correct');
+  expect(verdictText('wrong', c)).toBe('✗ Not quite. Play it to go on.');
+  expect(verdictText('shown', c)).toBe('Play it to go on.');
+  expect(verdictText('replayed', c)).toBe("✓ That's it");
+  expect(verdictText(null, c)).toBe('');
+  expect(verdictText('inverted', c)).toBe('✗ Right notes, but C should be lowest. Play it to go on.');
+  expect(verdictText('inverted', bFlatMinor)).toBe('✗ Right notes, but D♭ should be lowest. Play it to go on.');
 });
 
 test('titles the round by where the score ranked', () => {
